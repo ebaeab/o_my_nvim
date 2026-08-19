@@ -7,37 +7,57 @@ LINUX_DIR="$PACK_DIR/apps/linux"
 
 # --- Neovim ---
 NVIM_VERSION="${NVIM_VERSION:-stable}"
-echo "[1/3] Fetching neovim ($NVIM_VERSION)..."
-curl -fSL "https://github.com/neovim/neovim/releases/download/$NVIM_VERSION/nvim-linux-x86_64.tar.gz" \
-  | tar xz -C "$LINUX_DIR/nvim" --strip-components=1
+if command -v nvim >/dev/null 2>&1; then
+  echo "[1/3] neovim already installed at $(command -v nvim), skipping"
+else
+  echo "[1/3] Fetching neovim ($NVIM_VERSION)..."
+  mkdir -p "$LINUX_DIR/nvim"
+  curl -fSL "https://ghfast.top/https://github.com/neovim/neovim/releases/download/$NVIM_VERSION/nvim-linux-x86_64.tar.gz" \
+    | tar xz -C "$LINUX_DIR/nvim" --strip-components=1
+fi
 
 # --- Neovide ---
 NEOVIDE_TAG="${NEOVIDE_TAG:-latest}"
-echo "[2/3] Fetching neovide..."
-if [ "$NEOVIDE_TAG" = "latest" ]; then
-  NEOVIDE_URL=$(curl -fsSL "https://api.github.com/repos/neovide/neovide/releases/latest" \
-    | grep -o '"browser_download_url": "[^"]*neovide-[0-9.]*-linux[^"]*"' | head -1 \
-    | cut -d'"' -f4)
+if command -v neovide >/dev/null 2>&1; then
+  echo "[2/3] neovide already installed at $(command -v neovide), skipping"
+elif [ -f "$LINUX_DIR/neovide/neovide" ]; then
+  echo "[2/3] neovide already downloaded at $LINUX_DIR/neovide, skipping"
 else
-  NEOVIDE_URL=$(curl -fsSL "https://api.github.com/repos/neovide/neovide/releases/tags/$NEOVIDE_TAG" \
-    | grep -o '"browser_download_url": "[^"]*neovide-[0-9.]*-linux[^"]*"' | head -1 \
+  echo "[2/3] Fetching neovide..."
+  if [ "$NEOVIDE_TAG" = "latest" ]; then
+    NEOVIDE_API="https://api.github.com/repos/neovide/neovide/releases/latest"
+  else
+    NEOVIDE_API="https://api.github.com/repos/neovide/neovide/releases/tags/$NEOVIDE_TAG"
+  fi
+  NEOVIDE_URL=$(curl -fsSL "$NEOVIDE_API" \
+    | grep -o '"browser_download_url": "[^"]*neovide-linux-x86_64\.tar"' | head -1 \
     | cut -d'"' -f4)
-fi
-if [ -z "$NEOVIDE_URL" ]; then
-  echo "  WARN: could not find neovide linux binary, skipping"
-else
-  curl -fSL "$NEOVIDE_URL" -o "$LINUX_DIR/neovide/neovide"
-  chmod +x "$LINUX_DIR/neovide/neovide"
+  if [ -z "$NEOVIDE_URL" ]; then
+    echo "  WARN: could not find neovide linux binary, skipping"
+  else
+    mkdir -p "$LINUX_DIR/neovide"
+    curl -fSL --retry 3 --retry-all-errors "https://ghfast.top/$NEOVIDE_URL" -o /tmp/neovide.tar
+    tar x -C "$LINUX_DIR/neovide" -f /tmp/neovide.tar
+    rm -f /tmp/neovide.tar
+    chmod +x "$LINUX_DIR/neovide/neovide"
+  fi
 fi
 
 # --- GNU global ---
 echo "[3/3] Fetching GNU global..."
 GLOBAL_TAG="${GLOBAL_TAG:-6.6.12}"
-curl -fSL "https://ftp.gnu.org/pub/gnu/global/global-$GLOBAL_TAG.tar.gz" \
-  | tar xz -C /tmp/_global_build
+GLOBAL_URL="https://mirrors.tuna.tsinghua.edu.cn/gnu/global/global-$GLOBAL_TAG.tar.gz"
+if ! curl -fSL "$GLOBAL_URL" -o /tmp/global.tar.gz; then
+  echo "  WARN: TUNA mirror failed, falling back to ftp.gnu.org"
+  GLOBAL_URL="https://ftp.gnu.org/pub/gnu/global/global-$GLOBAL_TAG.tar.gz"
+  curl -fSL "$GLOBAL_URL" -o /tmp/global.tar.gz
+fi
+mkdir -p /tmp/_global_build
+tar xz -C /tmp/_global_build -f /tmp/global.tar.gz
+rm -f /tmp/global.tar.gz
 cd "/tmp/_global_build/global-$GLOBAL_TAG"
 ./configure --prefix="$LINUX_DIR/global" --with-exuberant-ctags=ctags
-make -j"$(nproc)"
+make -j"$(nproc)" CFLAGS="-O2 -Wno-error=incompatible-pointer-types -Wno-error=int-conversion"
 make install
 cd "$SCRIPT_DIR"
 rm -rf /tmp/_global_build

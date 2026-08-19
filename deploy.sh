@@ -15,12 +15,16 @@ copy_tree() {
 }
 
 echo "[1/5] nvim -> $XDG_BIN/nvim"
-mkdir -p "$XDG_BIN"
-if [ -f "$PACK_DIR/apps/linux/nvim/bin/nvim" ]; then
-  cp "$PACK_DIR/apps/linux/nvim/bin/nvim" "$XDG_BIN/nvim"
-  chmod +x "$XDG_BIN/nvim"
-elif [ -f "$PACK_DIR/apps/nvim/bin/nvim.exe" ]; then
-  echo "  WARN: no Linux nvim binary found, skipping (run tools/fetch-linux.sh first)"
+if command -v nvim >/dev/null 2>&1; then
+  echo "  nvim already installed at $(command -v nvim), skipping"
+else
+  mkdir -p "$XDG_BIN"
+  if [ -f "$PACK_DIR/apps/linux/nvim/bin/nvim" ]; then
+    cp "$PACK_DIR/apps/linux/nvim/bin/nvim" "$XDG_BIN/nvim"
+    chmod +x "$XDG_BIN/nvim"
+  elif [ -f "$PACK_DIR/apps/nvim/bin/nvim.exe" ]; then
+    echo "  WARN: no Linux nvim binary found, skipping (run tools/fetch-linux.sh first)"
+  fi
 fi
 
 echo "[2/5] neovide -> $XDG_BIN/neovide"
@@ -30,6 +34,8 @@ if [ -f "$PACK_DIR/apps/linux/neovide/neovide" ]; then
 else
   echo "  WARN: no Linux neovide binary found, skipping"
 fi
+mkdir -p "$XDG_CONFIG/neovide"
+cp "$PACK_DIR/neovide-config.toml" "$XDG_CONFIG/neovide/config.toml"
 
 echo "[3/5] GNU global -> $XDG_BIN/global"
 if [ -f "$PACK_DIR/apps/linux/global/bin/global" ]; then
@@ -42,8 +48,9 @@ fi
 echo "[4/5] nvim config -> $XDG_CONFIG/nvim"
 copy_tree "$PACK_DIR/config/nvim" "$XDG_CONFIG/nvim"
 
-echo "[5/5] nvim-data -> $XDG_DATA/nvim-data"
-copy_tree "$PACK_DIR/data/nvim-data" "$XDG_DATA/nvim-data"
+echo "[5/5] nvim-data -> $XDG_DATA/nvim"
+mkdir -p "$XDG_DATA/nvim"
+cp -a "$PACK_DIR/data/nvim-data/." "$XDG_DATA/nvim/"
 
 # Strip treesitter install block (offline-safe)
 echo "[+] Strip treesitter parser download block (offline-safe)"

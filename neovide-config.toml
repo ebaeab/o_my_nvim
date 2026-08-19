@@ -1,2 +1,5 @@
 [font]
-size = 12
+normal = ["Sarasa Term SC Nerd"]
+size = 12.0
+hinting = "full"
+edging = "antialias"
