@@ -61,6 +61,68 @@ nvim        # 或 neovide 启动图形界面
 
 将整个仓库复制到无网络的机器，然后只需执行 `./deploy.sh`（Linux）或 `deploy.ps1`（Windows）即可。所有插件、treesitter 解析器均已包含在 `data/nvim-data/` 中。
 
+## GNU Global（gtags）代码索引
+
+gtags 是"无需编译"的纯文本全项目索引：在项目根目录生成
+`GTAGS / GRTAGS / GPATH` 三个数据库文件，未打开的文件也能搜定义和引用。
+用于 LSP 无法覆盖的场景（无 compile_commands.json、跨目录、C 语言项目等）。
+
+### 1. 生成/刷新索引
+
+在项目根目录启动 nvim/neovide 后执行：
+
+```
+:GlobalUpdateTags
+```
+
+- 无 `GTAGS` 时全量生成；已有则增量更新。
+- 修改代码后务必再跑一次 `:GlobalUpdateTags`，否则结果是旧的。
+
+也可在命令行直接生成：
+
+```bash
+cd <项目根目录>
+gtags          # 首次生成
+global -u      # 增量更新
+```
+
+> Linux 下 `gtags/global` 已由 `tools/fetch-linux.sh` 编译到 `~/.local/bin/`。
+
+### 2. 命令行验证
+
+```bash
+global -d -x <符号>   # 查定义
+global -r -x <符号>   # 查引用
+```
+
+### 3. 管理多个项目
+
+```vim
+:GlobalAddProject <路径>   " 添加其他项目（自动生成 GTAGS，或复用已有的）
+:GlobalRemoveProject <n>   " 按编号移除其他项目
+:GlobalShowProjects        " 查看当前/其他项目
+:GlobalAddKernelHeaders    " 添加内核头文件目录（Linux）
+:GlobalAddLibcHeader       " 添加 libc 头文件目录
+:Global                    " 打开命令菜单（选择任意查找动作）
+```
+
+## 代码跳转快捷键
+
+在 nvim / neovide 中，光标停到符号上即可跳转：
+
+| 键位 | 功能 |
+|---|---|
+| `<space>ld` | 智能跳转定义：优先 LSP，无结果自动 fallback 到 gtags 全项目 |
+| `<space>lr` | 智能跳转引用：优先 LSP，无结果自动 fallback 到 gtags 全项目 |
+| `<space>gs` | gtags 全项目符号模糊搜索（Telescope，可输入子串如 `NFC_`、`Init`） |
+| `gd` / `gD` / `gi` / `gr` | LSP 定义 / 声明 / 实现 / 引用 |
+| `<C-leftmouse>` | 鼠标 Ctrl+点击：定义跳转（LSP → gtags） |
+| `<M-leftmouse>` | 鼠标 Alt+点击：引用跳转 |
+| 鼠标侧键 后退 / 前进 | 跳转历史后退（`<C-o>`）/ 前进（`<C-i>`） |
+
+> 智能跳转逻辑：先问 LSP（有 compile db 时最准），2 秒无结果则自动
+> 调用 gtags 完成跨文件搜索，保证"总有结果"。
+
 ## 使用说明
 
 具体使用方法请参考各组件的官方文档：

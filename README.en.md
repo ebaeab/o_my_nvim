@@ -61,6 +61,69 @@ nvim        # or launch the GUI with: neovide
 
 Copy the whole repository to an offline machine, then simply run `./deploy.sh` (Linux) or `deploy.ps1` (Windows). All plugins and treesitter parsers are already bundled in `data/nvim-data/`.
 
+## GNU Global (gtags) Code Indexing
+
+gtags provides "no-compile, plain-text" full-project indexing: it generates three database files
+`GTAGS / GRTAGS / GPATH` in the project root, so definitions and references can be searched even in
+files that are not open. It covers cases where LSP cannot help (no compile_commands.json,
+cross-directory, C projects, etc.).
+
+### 1. Generate / Refresh Index
+
+From the project root, start nvim/neovide and run:
+
+```
+:GlobalUpdateTags
+```
+
+- Generates the full index on first run; increments afterwards.
+- Re-run `:GlobalUpdateTags` after modifying code, otherwise results may be stale.
+
+Or generate from the command line:
+
+```bash
+cd <project-root>
+gtags          # first generation
+global -u      # incremental update
+```
+
+> On Linux, `gtags/global` are compiled to `~/.local/bin/` by `tools/fetch-linux.sh`.
+
+### 2. Verify from the Command Line
+
+```bash
+global -d -x <symbol>   # find definitions
+global -r -x <symbol>   # find references
+```
+
+### 3. Manage Multiple Projects
+
+```vim
+:GlobalAddProject <path>   " add another project (auto-generates GTAGS, or reuses existing)
+:GlobalRemoveProject <n>   " remove a project by its number
+:GlobalShowProjects        " show current / other projects
+:GlobalAddKernelHeaders    " add kernel header directory (Linux)
+:GlobalAddLibcHeader       " add libc header directory
+:Global                    " open command menu (pick any lookup action)
+```
+
+## Code Navigation Shortcuts
+
+Place the cursor on a symbol, then:
+
+| Key | Function |
+|---|---|
+| `<space>ld` | Smart definition jump: LSP first, auto-fallback to full-project gtags |
+| `<space>lr` | Smart reference jump: LSP first, auto-fallback to full-project gtags |
+| `<space>gs` | gtags full-project fuzzy symbol search (Telescope, e.g. `NFC_`, `Init`) |
+| `gd` / `gD` / `gi` / `gr` | LSP definition / declaration / implementation / references |
+| `<C-leftmouse>` | Ctrl+click: definition jump (LSP → gtags) |
+| `<M-leftmouse>` | Alt+click: reference jump |
+| Mouse back / forward button | Jump history back (`<C-o>`) / forward (`<C-i>`) |
+
+> Smart jump logic: ask LSP first (most accurate with a compile db); if there is no
+> result within 2 seconds, automatically fall back to gtags for cross-file search.
+
 ## Usage Instructions
 
 For specific usage instructions, please refer to the official documentation for each component:
