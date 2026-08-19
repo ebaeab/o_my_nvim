@@ -17,7 +17,8 @@ offline-pack/
 │   ├── neovide/         # Neovim GUI
 │   └── neovim/          # Neovim core editor
 ├── config/nvim/         # Neovim config (init.lua + modules)
-├── data/nvim-data/      # Offline data: plugins, treesitter parsers, mason registry
+├── data/nvim-data/      # Offline data: plugins, treesitter queries & revisions, mason registry
+├── data/parsers/        # treesitter parsers, split by platform (linux/, windows/, 18 each)
 ├── tools/
 │   ├── fetch-linux.sh   # Fetch/build Linux binaries (nvim/neovide/global)
 │   └── fetch-plugins.sh # Download all plugins pinned in nvim-pack-lock.json
@@ -59,7 +60,11 @@ nvim        # or launch the GUI with: neovide
 
 ## Offline Deployment
 
-Copy the whole repository to an offline machine, then simply run `./deploy.sh` (Linux) or `deploy.ps1` (Windows). All plugins and treesitter parsers are already bundled in `data/nvim-data/`.
+Copy the whole repository to an offline machine, then simply run `./deploy.sh` (Linux) or `deploy.ps1` (Windows). All plugins and treesitter parsers are already bundled in `data/`.
+
+> Treesitter parsers are platform-specific binaries (ELF `.so` on Linux, PE32+ DLL on Windows),
+> stored in `data/parsers/{linux,windows}/`. The deploy script automatically copies the matching
+> 18 parsers for the current platform into `site/parser/` — no extra configuration needed.
 
 ## GNU Global (gtags) Code Indexing
 

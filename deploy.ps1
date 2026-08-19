@@ -25,13 +25,24 @@ New-Item -ItemType Directory -Path 'D:\tool\glo6612wb' -Force | Out-Null
 robocopy "$pack\apps\global" 'D:\tool\glo6612wb' /E /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "robocopy failed: global" }
 
-Write-Host "[4/6] nvim config -> $local\nvim"
+Write-Host "[4/7] nvim config -> $local\nvim"
 Copy-Tree "$pack\config\nvim" "$local\nvim"
 
-Write-Host "[5/6] nvim-data -> $local\nvim-data"
+Write-Host "[5/7] nvim-data -> $local\nvim-data"
 Copy-Tree "$pack\data\nvim-data" "$local\nvim-data"
 
-Write-Host "[6/6] neovide config -> $roaming\neovide\config.toml"
+Write-Host "[6/7] treesitter parsers (windows) -> $local\nvim-data\site\parser"
+$srcParsers = "$pack\data\parsers\windows"
+if (Test-Path -LiteralPath $srcParsers) {
+  New-Item -ItemType Directory -Path "$local\nvim-data\site\parser" -Force | Out-Null
+  Copy-Item "$srcParsers\*.so" "$local\nvim-data\site\parser\" -Force
+  $pcount = (Get-ChildItem "$srcParsers\*.so").Count
+  Write-Host "    installed $pcount parsers"
+} else {
+  Write-Host "    WARN: no Windows treesitter parsers found, skipping"
+}
+
+Write-Host "[7/7] neovide config -> $roaming\neovide\config.toml"
 New-Item -ItemType Directory -Path "$roaming\neovide" -Force | Out-Null
 Copy-Item "$pack\neovide-config.toml" "$roaming\neovide\config.toml" -Force
 

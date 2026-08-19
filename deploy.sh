@@ -14,7 +14,9 @@ copy_tree() {
   cp -a "$src" "$dst"
 }
 
-echo "[1/5] nvim -> $XDG_BIN/nvim"
+mkdir -p "$XDG_BIN"
+
+echo "[1/6] nvim -> $XDG_BIN/nvim"
 if command -v nvim >/dev/null 2>&1; then
   echo "  nvim already installed at $(command -v nvim), skipping"
 else
@@ -27,7 +29,7 @@ else
   fi
 fi
 
-echo "[2/5] neovide -> $XDG_BIN/neovide"
+echo "[2/6] neovide -> $XDG_BIN/neovide"
 if [ -f "$PACK_DIR/apps/linux/neovide/neovide" ]; then
   cp "$PACK_DIR/apps/linux/neovide/neovide" "$XDG_BIN/neovide"
   chmod +x "$XDG_BIN/neovide"
@@ -37,7 +39,7 @@ fi
 mkdir -p "$XDG_CONFIG/neovide"
 cp "$PACK_DIR/neovide-config.toml" "$XDG_CONFIG/neovide/config.toml"
 
-echo "[3/5] GNU global -> $XDG_BIN/global"
+echo "[3/6] GNU global -> $XDG_BIN/global"
 if [ -f "$PACK_DIR/apps/linux/global/bin/global" ]; then
   cp "$PACK_DIR/apps/linux/global/bin/"{global,gtags,gtags-cscope} "$XDG_BIN/" 2>/dev/null || true
   chmod +x "$XDG_BIN/global" "$XDG_BIN/gtags" "$XDG_BIN/gtags-cscope" 2>/dev/null || true
@@ -45,12 +47,21 @@ else
   echo "  WARN: no Linux global found, skipping (install via apt: sudo apt install global)"
 fi
 
-echo "[4/5] nvim config -> $XDG_CONFIG/nvim"
+echo "[4/6] nvim config -> $XDG_CONFIG/nvim"
 copy_tree "$PACK_DIR/config/nvim" "$XDG_CONFIG/nvim"
 
-echo "[5/5] nvim-data -> $XDG_DATA/nvim"
+echo "[5/6] nvim-data -> $XDG_DATA/nvim"
 mkdir -p "$XDG_DATA/nvim"
 cp -a "$PACK_DIR/data/nvim-data/." "$XDG_DATA/nvim/"
+
+echo "[6/6] treesitter parsers (linux) -> $XDG_DATA/nvim/site/parser"
+if [ -d "$PACK_DIR/data/parsers/linux" ]; then
+  mkdir -p "$XDG_DATA/nvim/site/parser"
+  cp -a "$PACK_DIR/data/parsers/linux/." "$XDG_DATA/nvim/site/parser/"
+  echo "  installed $(ls "$PACK_DIR/data/parsers/linux" | wc -l) parsers"
+else
+  echo "  WARN: no Linux treesitter parsers found, skipping"
+fi
 
 # Strip treesitter install block (offline-safe)
 echo "[+] Strip treesitter parser download block (offline-safe)"

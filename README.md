@@ -17,7 +17,8 @@ offline-pack/
 │   ├── neovide/         # Neovim 图形界面
 │   └── neovim/          # Neovim 核心编辑器
 ├── config/nvim/         # Neovim 配置（init.lua + 各模块）
-├── data/nvim-data/      # 离线数据：插件、treesitter 解析器、mason 注册表
+├── data/nvim-data/      # 离线数据：插件、treesitter 查询/queries 与 revision、mason 注册表
+├── data/parsers/        # treesitter 解析器（按平台分包：linux/、windows/，各 18 个）
 ├── tools/
 │   ├── fetch-linux.sh   # 拉取/编译 Linux 二进制（nvim/neovide/global）
 │   └── fetch-plugins.sh # 按 nvim-pack-lock.json 下载全部插件
@@ -59,7 +60,11 @@ nvim        # 或 neovide 启动图形界面
 
 ## 离线部署
 
-将整个仓库复制到无网络的机器，然后只需执行 `./deploy.sh`（Linux）或 `deploy.ps1`（Windows）即可。所有插件、treesitter 解析器均已包含在 `data/nvim-data/` 中。
+将整个仓库复制到无网络的机器，然后只需执行 `./deploy.sh`（Linux）或 `deploy.ps1`（Windows）即可。所有插件与 treesitter 解析器均已包含在 `data/` 中。
+
+> treesitter 解析器为平台相关二进制（Linux 为 ELF `.so`，Windows 为 PE32+ DLL），
+> 存放在 `data/parsers/{linux,windows}/`。部署脚本会根据所在平台自动拷贝
+> 对应的 18 个解析器到 `site/parser/`，无需额外配置。
 
 ## GNU Global（gtags）代码索引
 
