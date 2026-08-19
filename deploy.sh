@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PACK_DIR="$(cd "$(dirname "$0")" && pwd)"
+XDG_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+XDG_DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+XDG_STATE="${XDG_STATE_HOME:-$HOME/.local/state}"
+XDG_BIN="${XDG_DATA_HOME:-$HOME/.local}/bin"
+
+copy_tree() {
+  local src="$1" dst="$2"
+  [ -d "$src" ] || { echo "Source missing: $src"; exit 1; }
+  mkdir -p "$(dirname "$dst")"
+  cp -a "$src" "$dst"
+}
+
+echo "[1/5] nvim -> $XDG_BIN/nvim"
+mkdir -p "$XDG_BIN"
+if [ -f "$PACK_DIR/apps/linux/nvim/bin/nvim" ]; then
+  cp "$PACK_DIR/apps/linux/nvim/bin/nvim" "$XDG_BIN/nvim"
+  chmod +x "$XDG_BIN/nvim"
+elif [ -f "$PACK_DIR/apps/nvim/bin/nvim.exe" ]; then
+  echo "  WARN: no Linux nvim binary found, skipping (run tools/fetch-linux.sh first)"
+fi
+
+echo "[2/5] neovide -> $XDG_BIN/neovide"
+if [ -f "$PACK_DIR/apps/linux/neovide/neovide" ]; then
+  cp "$PACK_DIR/apps/linux/neovide/neovide" "$XDG_BIN/neovide"
+  chmod +x "$XDG_BIN/neovide"
+else
+  echo "  WARN: no Linux neovide binary found, skipping"
+fi
+
+echo "[3/5] GNU global -> $XDG_BIN/global"
+if [ -f "$PACK_DIR/apps/linux/global/bin/global" ]; then
+  cp "$PACK_DIR/apps/linux/global/bin/"{global,gtags,gtags-cscope} "$XDG_BIN/" 2>/dev/null || true
+  chmod +x "$XDG_BIN/global" "$XDG_BIN/gtags" "$XDG_BIN/gtags-cscope" 2>/dev/null || true
+else
+  echo "  WARN: no Linux global found, skipping (install via apt: sudo apt install global)"
+fi
+
+echo "[4/5] nvim config -> $XDG_CONFIG/nvim"
+copy_tree "$PACK_DIR/config/nvim" "$XDG_CONFIG/nvim"
+
+echo "[5/5] nvim-data -> $XDG_DATA/nvim-data"
+copy_tree "$PACK_DIR/data/nvim-data" "$XDG_DATA/nvim-data"
+
+# Strip treesitter install block (offline-safe)
+echo "[+] Strip treesitter parser download block (offline-safe)"
+TS="$XDG_CONFIG/nvim/lua/config/treesitter.lua"
+if [ -f "$TS" ]; then
+  if grep -q 'require.*install.*parsers' "$TS"; then
+    sed -i '/^local parsers = {/,/^}$/d; /require.*install.*parsers.*:wait/d' "$TS"
+    echo "    treesitter.lua: install block removed"
+  else
+    echo "    treesitter.lua: no install block found (already offline-safe)"
+  fi
+fi
+
+# Add bin dirs to PATH
+echo "[+] Ensure bin dirs in PATH"
+Profile="$HOME/.profile"
+PathLine="export PATH=\"$XDG_BIN:\$PATH\""
+if [ ! -f "$Profile" ] || ! grep -qF "$XDG_BIN" "$Profile" 2>/dev/null; then
+  echo "" >> "$Profile"
+  echo "# offline-pack nvim bin" >> "$Profile"
+  echo "$PathLine" >> "$Profile"
+  echo "    PATH updated in $Profile (restart terminal to take effect)"
+else
+  echo "    PATH already configured"
+fi
+
+echo ""
+echo "==== DEPLOY DONE ===="
+echo "Open a NEW terminal, then run:"
+echo "  nvim --headless +qa"
+echo "  neovide"
