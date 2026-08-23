@@ -4,12 +4,4 @@ data/nvim-data/nvim.log
 data/nvim-data/lsp.log
 data/nvim-data/.netrwhist
 data/nvim-data/telescope_history
-
-# Linux fetched binaries (use tools/fetch-linux.sh to populate)
-apps/linux/nvim/bin/
-apps/linux/neovide/
-apps/linux/global/bin/
-apps/linux/global/lib/
-apps/linux/global/share/
-apps/linux/global/include/
-apps/linux/global/libexec/
+data/nvim-data/blink/

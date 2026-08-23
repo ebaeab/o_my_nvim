@@ -1,10 +1,24 @@
 #!/usr/bin/env bash
+# Download the plugins pinned by config/nvim/nvim-pack-lock.json into
+# data/nvim-data/site/pack/core/opt/.
+#
+# Idempotent: a plugin already present (init.lua or lua/) is skipped on
+# re-run; pass -f to force a full re-download of every plugin.
+#
+# Usage:
+#   ./tools/fetch-plugins.sh [-f]
+# Requires: curl, tar, python3.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PACK_DIR="$(dirname "$SCRIPT_DIR")"
 LOCK_FILE="$PACK_DIR/config/nvim/nvim-pack-lock.json"
 PLUGIN_DIR="$PACK_DIR/data/nvim-data/site/pack/core/opt"
+
+. "$SCRIPT_DIR/_common.sh"
+
+WORK="$(mktemp -d /tmp/plugins-fetch.XXXXXX)"
+trap 'rm -rf "$WORK"' EXIT
 
 [ -f "$LOCK_FILE" ] || { echo "Lock file missing: $LOCK_FILE"; exit 1; }
 
@@ -22,17 +36,16 @@ total=$(wc -l < /tmp/_plugins.tsv)
 i=0
 while IFS=$'\t' read -r name owner repo rev; do
   i=$((i + 1))
-  if [ -f "$PLUGIN_DIR/$name/init.lua" ] || [ -d "$PLUGIN_DIR/$name/lua" ]; then
-    echo "[$i/$total] $name already downloaded, skipping"
+  if [ "$FORCE" -eq 0 ] && { [ -f "$PLUGIN_DIR/$name/init.lua" ] || [ -d "$PLUGIN_DIR/$name/lua" ]; }; then
+    echo "[$i/$total] SKIP: $name (already downloaded; -f to redo)"
     continue
   fi
   echo "[$i/$total] Fetching $name ($rev)..."
+  rm -rf "$PLUGIN_DIR/$name"
   mkdir -p "$PLUGIN_DIR/$name"
-  curl -fSL --retry 3 --retry-all-errors \
-    "https://ghfast.top/https://github.com/$owner/$repo/archive/$rev.tar.gz" \
-    -o /tmp/plugin.tar.gz
-  tar xz -C "$PLUGIN_DIR/$name" -f /tmp/plugin.tar.gz --strip-components=1
-  rm -f /tmp/plugin.tar.gz
+  dl "https://github.com/$owner/$repo/archive/$rev.tar.gz" "$WORK/plugin.tar.gz"
+  tar xz -C "$PLUGIN_DIR/$name" -f "$WORK/plugin.tar.gz" --strip-components=1
+  rm -f "$WORK/plugin.tar.gz"
 done < /tmp/_plugins.tsv
 rm -f /tmp/_plugins.tsv
 

@@ -8,9 +8,8 @@
 ```
 offline-pack/
 ├── apps/                      # 各平台程序本体
-│   ├── linux/                 #   Linux 二进制（不入库，由 fetch-linux.sh 联网生成）
+│   ├── linux/                 #   Linux 二进制（x86_64 + arm64 双架构）—— 已入库，更新时重跑 fetch-linux.sh
 │   ├── nvim/                  #   Neovim (Windows) —— 已入库
-│   ├── neovim/                #   Neovim 备用发行版 —— 已入库
 │   ├── neovide/               #   Neovide 图形界面 (Windows exe) —— 已入库
 │   └── global/                #   GNU Global (Windows) —— 已入库
 ├── config/
@@ -35,21 +34,30 @@ offline-pack/
 │   ├── nvim-data/             # 部署时拷贝为 ~/.local/share/nvim
 │   │   ├── site/pack/core/opt/    # 全部 15 个插件源码（离线）
 │   │   ├── site/parser-info/      # 解析器元信息
-│   │   ├── mason/bin/             # 预装工具：clangd、clangd.exe、pyright 包装脚本
-│   │   ├── mason/lib/clang/       # clangd 内置头文件
+│   │   ├── mason/bin/             # 预装工具：pyright 包装脚本（clangd 见 data/clangd/）
 │   │   ├── mason/packages/pyright/# pyright 完整 npm 包（零外部依赖）
 │   │   └── mason/registries/      # Mason registry（供 :Mason 浏览，安装仍需网络）
+│   ├── clangd/                # clangd 二进制 + 内置头文件，按平台/架构分包
+│   │   ├── linux-x86_64/          #   clangd 22.1.6（ELF x86_64）
+│   │   ├── linux-arm64/           #   clangd 19.1.7 + lib/clang/19（ELF aarch64）
+│   │   ├── windows/               #   clangd 22.1.6（PE exe）
+│   │   └── lib/clang/22/          #   clang 22 内置头文件（x86_64/Windows 共用）
+│   ├── fonts/                 # Sarasa Term SC ×10（中文，内置少量 Nerd 符号）+ JetBrainsMono Nerd Font ×4（完整 Nerd 图标，fallback）
 │   └── parsers/               # treesitter 解析器二进制，按平台/架构分包
 │       ├── linux/                 #   Linux x86_64（ELF .so × 18）
 │       ├── linux-arm64/           #   Linux arm64（ELF .so × 18）
 │       └── windows/               #   PE DLL（扩展名 .so）× 18
 ├── tools/
 │   ├── fetch-linux.sh         # 【联网】拉取 Linux 版 nvim/neovide/global → apps/linux/
+│   ├── fetch-clangd.sh        # 【联网】按平台下载 clangd → data/clangd/
+│   ├── fetch-fonts.sh         # 【联网】下载 Sarasa Term SC + JetBrainsMono Nerd Font → data/fonts/
 │   ├── fetch-plugins.sh       # 【联网】按 nvim-pack-lock.json 下载插件 → data/nvim-data/
 │   └── fetch-parsers.sh       # 【联网】编译 treesitter 解析器（linux / linux-arm64，交叉编译）
 ├── deploy.sh                  # 【离线】Linux 一键部署
 ├── deploy.ps1                 # 【离线】Windows 一键部署（PowerShell）
 ├── deploy.cmd                 # 【离线】Windows 双击入口（内部调用 deploy.ps1）
+├── config/fontconfig/         # 终端图标 fallback 规则模板（Nerd Font，见 docs/）
+├── docs/                      # 排障与使用指南
 └── neovide-config.toml        # Neovide 配置（字体等）
 ```
 
@@ -57,7 +65,7 @@ offline-pack/
 
 | 环境 | 依赖 |
 |------|------|
-| 打包机（联网，Linux） | bash、curl、tar、python3 |
+| 打包机（联网，Linux） | bash、curl、tar、python3、7z（p7zip，fetch-fonts 用） |
 | Linux 目标机 | bash（无其他硬性依赖） |
 | Windows 目标机 | PowerShell 5.1+（Win10 自带）；双击部署需 cmd |
 | Python 语言服务 | **目标机预装 Node.js ≥ 14**（pyright 依赖） |
@@ -69,14 +77,28 @@ offline-pack/
 
 ```
 步骤①（仅 Linux 需要）：./tools/fetch-linux.sh
-步骤②（插件变更时）：  ./tools/fetch-plugins.sh
+步骤②（clangd 变更时）：./tools/fetch-clangd.sh
+步骤③（字体变更时）：  ./tools/fetch-fonts.sh
+步骤④（插件变更时）：  ./tools/fetch-plugins.sh
 ```
+
+> 所有 fetch 脚本均可重复执行：每个步骤成功后，产物已存在则下次自动跳过
+> （按产物检测，如 `apps/linux/nvim/bin/nvim`、各插件 `lua/` 目录、解析器
+> rev 戳记）；`-f` 参数强制全部重新执行。仅更新 `parser-info/*.revision`
+> 钉住的版本时，重跑 `fetch-parsers.sh` 只会重建受影响的解析器。
 
 | 平台 | 顺序 | 说明 |
 |------|------|------|
-| Linux x86_64 | `fetch-linux.sh` → `fetch-plugins.sh` | ①下载 nvim/neovide/global 到 `apps/linux/`；②按锁文件下载插件。已存在的组件自动跳过 |
-| Linux arm64 | 同上 | nvim 自动下载 `nvim-linux-arm64.tar.gz`；neovide 官方无 arm64 产物会跳过并提示 |
+| Linux x86_64 | `fetch-plugins.sh`（默认） | nvim/neovide/global 二进制已入库（`apps/linux/x86_64/`），开箱即用；仅更新版本时跑 `fetch-linux.sh` |
+| Linux arm64 | `fetch-plugins.sh`（默认） | nvim/global（含 gtags-cscope）arm64 构建已入库（`apps/linux/arm64/`），开箱即用；neovide 无官方 arm64 产物，deploy 时会跳过并提示改用终端版 nvim |
 | Windows | 无需 fetch | 所有 Windows 二进制已直接入库 |
+
+> arm64 版 GNU global 需要交叉编译（`sudo apt install gcc-aarch64-linux-gnu`），且交叉
+> sysroot 需备有 arm64 的 ncurses 开发库——缺库时 `fetch-linux.sh` 会自动降级为不带
+> gtags-cscope 的构建并给出提示（可手动从 ports.ubuntu.com 下载
+> `libncurses-dev`/`libncurses6`/`libtinfo6` 的 `_arm64.deb` 解包进 sysroot 获得完整支持）。
+
+clangd 已入库（`data/clangd/`），一般无需重跑 `fetch-clangd.sh`；仅在需要更新版本或首次构建时执行。
 
 解析器（按需，联网机上执行一次）：
 
@@ -93,13 +115,14 @@ offline-pack/
 
 | 平台 | 执行 | 效果 |
 |------|------|------|
-| Linux | `./deploy.sh` | 二进制→`~/.local/bin`，配置→`~/.config/nvim`，数据→`~/.local/share/nvim`，Linux 解析器→`site/parser/`，并剥离 treesitter 联网下载块 |
+| Linux | `./deploy.sh` | nvim 完整安装树→`~/.local/nvim`（symlink 到 `~/.local/bin/nvim`），neovide/global→`~/.local/bin`，配置→`~/.config/nvim`，数据→`~/.local/share/nvim`，字体→`~/.local/share/fonts`，Linux 解析器→`site/parser/`，并剥离 treesitter 联网下载块 |
 | Windows | 双击 `deploy.cmd`（或右键 deploy.ps1 用 PowerShell 运行） | 同上对应 Windows 路径，自动拷贝 Windows 解析器 |
 
 部署完成后**开启新终端**运行 `nvim` 或 `neovide`。
 
 > 说明：
 > - 若系统已有 nvim，deploy 会跳过编辑器本体，仅部署配置与数据。
+> - Linux 程序本体按目标机架构自动选择 `apps/linux/{x86_64,arm64}/`（由 `uname -m` 判断，可用环境变量 `LINUX_ARCH` 覆盖）；arm64 无官方 neovide，deploy 会跳过并提示。
 > - treesitter 解析器是平台相关二进制，脚本按所在平台/架构自动选择 `data/parsers/{linux,linux-arm64,windows}/`（x86_64 与 arm64 自动区分）。
 > - `mason/bin` 会被 mason 自动前置到 PATH，clangd/pyright 无需任何手工配置。
 
@@ -107,7 +130,7 @@ offline-pack/
 
 | 能力 | 语言 |
 |------|------|
-| LSP（补全/诊断/跳转/重命名） | C / C++ / Objective-C（clangd 22.1.6）、Python（pyright 1.1.413） |
+| LSP（补全/诊断/跳转/重命名） | C / C++ / Objective-C（clangd：x86_64/Windows 22.1.6，arm64 19.1.7）、Python（pyright 1.1.413） |
 | treesitter 高亮/缩进（18 种） | bash、c、cpp、css、go、html、javascript、json、lua、markdown、markdown_inline、python、query、rust、typescript、vim、vimdoc、yaml |
 | gtags 符号索引（LSP 缺席时的兜底） | 以 C/C++ 为主（GNU Global 原生支持范围） |
 
@@ -178,7 +201,9 @@ Leader 键为 `<space>`。
 
 - Mason 面板可浏览 registry，但在线安装新包需要网络；clangd/pyright 已预装不受影响。
 - 新增插件需在联网机上重跑 `tools/fetch-plugins.sh` 并提交 `nvim-pack-lock.json`。
+- 打包插件已删除各自自带的 `tests/` 目录（测试代码与夹具，运行时不会加载，节省约 21M）；插件版本更新（lockfile rev 变更）重跑 `fetch-plugins.sh` 会带回完整源码包，可再次删除。
 - Windows 的 treesitter 解析器扩展名为 `.so` 但实为 PE DLL，Neovim 加载时不区分扩展名，属正常现象。
+- Linux arm64 的 clangd 为 19.1.7：clangd 独立仓库无 arm64 产物，LLVM 20+ 官方也只剩 ~1.7GB 全量包，故 arm64 采用 LLVM 19.1.7 的轻量 aarch64 发布（`tools/fetch-clangd.sh` 可复现）。
 
 ## 使用说明
 

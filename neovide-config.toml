@@ -1,5 +1,7 @@
 [font]
-normal = ["Sarasa Term SC Nerd"]
+# Sarasa Term SC: CJK + basic Nerd symbols (no "Nerd" suffix since Sarasa 1.0)
+# JetBrainsMono Nerd Font: full Nerd icon set (devicons etc.) as fallback
+normal = ["Sarasa Term SC", "JetBrainsMono Nerd Font"]
 size = 12.0
 hinting = "full"
 edging = "antialias"
