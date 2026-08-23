@@ -7,7 +7,7 @@ and get a ready-to-use editing environment. Supports Linux and Windows.
 ## Directory Layout
 
 ```
-offline-pack/
+portable-nvim-kit/
 ├── apps/                      # Editor binaries per platform
 │   ├── linux/                 #   Linux binaries (x86_64 + arm64) —— committed; refresh via fetch-linux.sh
 │   ├── nvim/                  #   Neovim (Windows) —— committed

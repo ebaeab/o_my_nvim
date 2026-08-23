@@ -6,7 +6,7 @@
 ## 目录结构
 
 ```
-offline-pack/
+portable-nvim-kit/
 ├── apps/                      # 各平台程序本体
 │   ├── linux/                 #   Linux 二进制（x86_64 + arm64 双架构）—— 已入库，更新时重跑 fetch-linux.sh
 │   ├── nvim/                  #   Neovim (Windows) —— 已入库
