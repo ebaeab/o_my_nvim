@@ -95,8 +95,10 @@ nvim/
         ├── lualine.lua      # 状态栏
         ├── nvimtree.lua     # 文件树
         ├── telescope.lua    # 模糊搜索
+        ├── snacks.lua       # 启动页 dashboard
+        ├── toggleterm.lua   # 内置终端
         ├── mason.lua        # LSP 服务器管理
-        ├── lsp.lua          # LSP 配置
+        ├── lsp.lua          # LSP 配置（clangd / pyright）
         ├── blink.lua        # 补全
         ├── patch_global.lua # gtags 插件 Windows 补丁
         └── global.lua       # gtags 集成 + 智能跳转
@@ -115,6 +117,8 @@ require('config.treesitter')
 require('config.lualine')
 require('config.nvimtree')
 require('config.telescope')
+require('config.snacks')
+require('config.toggleterm')
 require('config.mason')
 require('config.lsp')
 require('config.blink')
@@ -145,6 +149,10 @@ vim.pack.add({
 
   'https://github.com/nvim-lua/plenary.nvim',
   'https://github.com/nvim-telescope/telescope.nvim',
+
+  'https://github.com/folke/snacks.nvim',
+
+  'https://github.com/akinsho/toggleterm.nvim',
 
   'https://github.com/neovim/nvim-lspconfig',
   'https://github.com/mason-org/mason.nvim',
@@ -289,7 +297,48 @@ vim.keymap.set('n', '<leader>ls', builtin.lsp_document_symbols, { desc = 'LSP do
 vim.keymap.set('n', '<leader>lw', builtin.lsp_workspace_symbols, { desc = 'LSP workspace symbols' })
 ```
 
-### 5.7 `lua/config/mason.lua`
+### 5.7 `lua/config/snacks.lua`（启动页）
+
+```lua
+require('snacks').setup({
+  dashboard = {
+    preset = {
+      keys = {
+        { icon = ' ', key = 'f', desc = 'Open file', action = ':lua require("telescope.builtin").find_files()' },
+        { icon = ' ', key = 'e', desc = 'Open directory', action = ':NvimTreeOpen' },
+        { icon = ' ', key = 'n', desc = 'New file', action = create_file },
+        { icon = ' ', key = 'd', desc = 'New directory', action = create_dir },
+        { icon = ' ', key = 'r', desc = 'Recent files', action = ':lua require("telescope.builtin").oldfiles()' },
+        { icon = ' ', key = 'q', desc = 'Quit', action = ':qa' },
+      },
+    },
+  },
+})
+```
+
+> `create_file` / `create_dir` 为文件内定义的本地函数，完整内容见源码。
+> 启动 nvim 不带参数即显示 dashboard。
+
+### 5.8 `lua/config/toggleterm.lua`（内置终端）
+
+```lua
+require('toggleterm').setup({
+  direction = 'horizontal',
+  size = 15,
+  start_in_insert = true,
+  close_on_exit = true,
+  persist_size = true,
+  persist_mode = true,
+  float_opts = { border = 'curved' },
+})
+
+vim.keymap.set({ 'n', 't' }, '<C-\\>', '<cmd>ToggleTerm<CR>', { desc = 'Toggle terminal' })
+vim.keymap.set('n', '<leader>tf', '<cmd>ToggleTerm direction=float<CR>', { desc = 'Terminal: float' })
+vim.keymap.set('n', '<leader>th', '<cmd>ToggleTerm direction=horizontal<CR>', { desc = 'Terminal: horizontal' })
+vim.keymap.set('n', '<leader>tv', '<cmd>ToggleTerm direction=vertical<CR>', { desc = 'Terminal: vertical' })
+```
+
+### 5.9 `lua/config/mason.lua`
 
 ```lua
 require('mason').setup()
@@ -301,9 +350,10 @@ require('mason-lspconfig').setup({
 ```
 
 > LSP 服务器用 Mason 图形界面安装：`:Mason`，搜索安装（如 clangd）。
-> 本文项目用 clangd（scoop 装 llvm 自带，也可 Mason 装）。
+> 本文项目用 clangd（scoop 装 llvm 自带，也可 Mason 装）、pyright（需 Node.js ≥ 14）。
+> 离线包用户无需此步：clangd 与 pyright 已预装在 `mason/bin`，开箱即用。
 
-### 5.8 `lua/config/lsp.lua`
+### 5.10 `lua/config/lsp.lua`
 
 ```lua
 vim.api.nvim_create_autocmd('LspAttach', {
@@ -323,9 +373,12 @@ vim.api.nvim_create_autocmd('LspAttach', {
 })
 
 vim.lsp.enable('clangd')
+vim.lsp.enable('pyright')
 ```
 
-### 5.9 `lua/config/blink.lua`
+> `pyright` 为 Python 提供补全/诊断/跳转，依赖系统 Node.js（≥ 14）。
+
+### 5.11 `lua/config/blink.lua`
 
 ```lua
 require('blink.cmp').setup({
@@ -350,7 +403,7 @@ require('blink.cmp').setup({
 })
 ```
 
-### 5.10 `lua/config/patch_global.lua`（Windows 关键补丁）
+### 5.12 `lua/config/patch_global.lua`（Windows 关键补丁）
 
 **背景**：`nvim-global` 插件在 `tag_file_exist()` 里硬编码了 Unix 重定向
 `2>/dev/null`，Windows 的 cmd.exe 没有 `/dev/null`，命令必然失败返回空 → 插件
@@ -384,10 +437,14 @@ end
 patch()
 ```
 
-### 5.11 `lua/config/global.lua`（gtags 集成 + 智能跳转）
+### 5.13 `lua/config/global.lua`（gtags 集成 + 智能跳转）
 
 核心逻辑：`smart_definition` / `smart_references` 先问 LSP，**有结果用 LSP，
 没有（如无 compile db）自动 fallback 到 gtags 全项目搜索**。
+
+> 关键点：探测请求必须用函数形式为每个 client 构造含光标位置的 params
+> （`make_position_params`），直接传 `{ context = ... }` 之类静态表会因缺少
+> `textDocument/position` 被服务器拒绝，导致永远走 gtags 兜底。
 
 ```lua
 require('nvim-global').setup()
@@ -397,7 +454,9 @@ local M = {}
 M.smart_definition = function()
   local found = false
   if vim.lsp.get_clients({ bufnr = 0 })[1] then
-    local ok, res = pcall(vim.lsp.buf_request_sync, 0, 'textDocument/definition', nil, 2000)
+    local ok, res = pcall(vim.lsp.buf_request_sync, 0, 'textDocument/definition', function(client)
+      return vim.lsp.util.make_position_params(0, client.offset_encoding)
+    end, 2000)
     if ok and res then
       for _, v in pairs(res) do
         if v.result and not vim.tbl_isempty(v.result) then
@@ -416,9 +475,11 @@ end
 M.smart_references = function()
   local found = false
   if vim.lsp.get_clients({ bufnr = 0 })[1] then
-    local ok, res = pcall(vim.lsp.buf_request_sync, 0, 'textDocument/references', {
-      context = { includeDeclaration = false },
-    }, 2000)
+    local ok, res = pcall(vim.lsp.buf_request_sync, 0, 'textDocument/references', function(client)
+      local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+      params.context = { includeDeclaration = false }
+      return params
+    end, 2000)
     if ok and res then
       for _, v in pairs(res) do
         if v.result and not vim.tbl_isempty(v.result) then
@@ -583,6 +644,8 @@ neovide .          # 打开当前项目目录
 | `[d` / `]d` | 上/下一个诊断 |
 | `gd` / `gD` / `gi` / `gr` | LSP 定义/声明/实现/引用 |
 | `K` | 悬停文档 |
+| `<C-\>` | 切换内置终端（普通/插入模式） |
+| `<space>tf` / `<space>th` / `<space>tv` | 浮动 / 水平 / 垂直终端 |
 | `<C-leftmouse>` | 定义跳转（VSCode 式 Ctrl+点击） |
 | `<M-leftmouse>` | 引用跳转 |
 | 鼠标侧键后退（X1） | `<C-o>` 跳转历史后退 |
