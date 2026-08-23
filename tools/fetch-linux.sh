@@ -56,7 +56,14 @@ mkdir -p /tmp/_global_build
 tar xz -C /tmp/_global_build -f /tmp/global.tar.gz
 rm -f /tmp/global.tar.gz
 cd "/tmp/_global_build/global-$GLOBAL_TAG"
-./configure --prefix="$LINUX_DIR/global" --with-exuberant-ctags=ctags
+GLOBAL_CONFIGURE_FLAGS="--prefix=$LINUX_DIR/global --with-exuberant-ctags=ctags"
+if ! echo '#include <curses.h>' | "${CC:-cc}" -E - >/dev/null 2>&1; then
+  echo "  WARN: curses headers not found, building without gtags-cscope"
+  echo "        To get full gtags-cscope support, install it first and rerun:"
+  echo "          sudo apt install libncurses-dev"
+  GLOBAL_CONFIGURE_FLAGS="$GLOBAL_CONFIGURE_FLAGS --disable-gtagscscope"
+fi
+./configure $GLOBAL_CONFIGURE_FLAGS
 make -j"$(nproc)" CFLAGS="-O2 -Wno-error=incompatible-pointer-types -Wno-error=int-conversion"
 make install
 cd "$SCRIPT_DIR"
