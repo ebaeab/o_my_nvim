@@ -39,12 +39,14 @@ offline-pack/
 │   │   ├── mason/lib/clang/       # clangd 内置头文件
 │   │   ├── mason/packages/pyright/# pyright 完整 npm 包（零外部依赖）
 │   │   └── mason/registries/      # Mason registry（供 :Mason 浏览，安装仍需网络）
-│   └── parsers/               # treesitter 解析器二进制，按平台分包
-│       ├── linux/                 #   ELF .so × 18
+│   └── parsers/               # treesitter 解析器二进制，按平台/架构分包
+│       ├── linux/                 #   Linux x86_64（ELF .so × 18）
+│       ├── linux-arm64/           #   Linux arm64（ELF .so × 18）
 │       └── windows/               #   PE DLL（扩展名 .so）× 18
 ├── tools/
 │   ├── fetch-linux.sh         # 【联网】拉取 Linux 版 nvim/neovide/global → apps/linux/
-│   └── fetch-plugins.sh       # 【联网】按 nvim-pack-lock.json 下载插件 → data/nvim-data/
+│   ├── fetch-plugins.sh       # 【联网】按 nvim-pack-lock.json 下载插件 → data/nvim-data/
+│   └── fetch-parsers.sh       # 【联网】编译 treesitter 解析器（linux / linux-arm64，交叉编译）
 ├── deploy.sh                  # 【离线】Linux 一键部署
 ├── deploy.ps1                 # 【离线】Windows 一键部署（PowerShell）
 ├── deploy.cmd                 # 【离线】Windows 双击入口（内部调用 deploy.ps1）
@@ -72,8 +74,18 @@ offline-pack/
 
 | 平台 | 顺序 | 说明 |
 |------|------|------|
-| Linux | `fetch-linux.sh` → `fetch-plugins.sh` | ①下载 nvim/neovide/global 到 `apps/linux/`；②按锁文件下载插件。已存在的组件自动跳过 |
+| Linux x86_64 | `fetch-linux.sh` → `fetch-plugins.sh` | ①下载 nvim/neovide/global 到 `apps/linux/`；②按锁文件下载插件。已存在的组件自动跳过 |
+| Linux arm64 | 同上 | nvim 自动下载 `nvim-linux-arm64.tar.gz`；neovide 官方无 arm64 产物会跳过并提示 |
 | Windows | 无需 fetch | 所有 Windows 二进制已直接入库 |
+
+解析器（按需，联网机上执行一次）：
+
+```bash
+./tools/fetch-parsers.sh linux          # x86_64 原生编译
+./tools/fetch-parsers.sh linux-arm64 aarch64-linux-gnu-gcc   # 交叉编译 arm64
+```
+
+> 交叉编译需先安装 `sudo apt install gcc-aarch64-linux-gnu`。
 
 ### 场景二：目标机部署（离线）
 
@@ -88,7 +100,7 @@ offline-pack/
 
 > 说明：
 > - 若系统已有 nvim，deploy 会跳过编辑器本体，仅部署配置与数据。
-> - treesitter 解析器是平台相关二进制，脚本按所在平台自动选择 `data/parsers/{linux,windows}/`。
+> - treesitter 解析器是平台相关二进制，脚本按所在平台/架构自动选择 `data/parsers/{linux,linux-arm64,windows}/`（x86_64 与 arm64 自动区分）。
 > - `mason/bin` 会被 mason 自动前置到 PATH，clangd/pyright 无需任何手工配置。
 
 ## 支持的语言

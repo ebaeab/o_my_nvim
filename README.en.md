@@ -40,12 +40,14 @@ offline-pack/
 │   │   ├── mason/lib/clang/       # clangd builtin headers
 │   │   ├── mason/packages/pyright/# Full pyright npm package (zero external deps)
 │   │   └── mason/registries/      # Mason registry (for :Mason browsing; installing still needs network)
-│   └── parsers/               # treesitter parser binaries, split by platform
-│       ├── linux/                 #   ELF .so × 18
+│   └── parsers/               # treesitter parser binaries, split by platform/arch
+│       ├── linux/                 #   Linux x86_64 (ELF .so × 18)
+│       ├── linux-arm64/           #   Linux arm64 (ELF .so × 18)
 │       └── windows/               #   PE DLLs (.so extension) × 18
 ├── tools/
 │   ├── fetch-linux.sh         # [ONLINE] fetch Linux nvim/neovide/global → apps/linux/
-│   └── fetch-plugins.sh       # [ONLINE] download plugins per nvim-pack-lock.json → data/nvim-data/
+│   ├── fetch-plugins.sh       # [ONLINE] download plugins per nvim-pack-lock.json → data/nvim-data/
+│   └── fetch-parsers.sh       # [ONLINE] build treesitter parsers (linux / linux-arm64, cross-compile)
 ├── deploy.sh                  # [OFFLINE] one-shot deploy for Linux
 ├── deploy.ps1                 # [OFFLINE] one-shot deploy for Windows (PowerShell)
 ├── deploy.cmd                 # [OFFLINE] Windows double-click entry (wraps deploy.ps1)
@@ -73,8 +75,18 @@ Step ② (when plugins change): ./tools/fetch-plugins.sh
 
 | Platform | Order | Notes |
 |------|------|------|
-| Linux | `fetch-linux.sh` → `fetch-plugins.sh` | ① download nvim/neovide/global into `apps/linux/`; ② fetch plugins per lock file. Existing components are skipped |
+| Linux x86_64 | `fetch-linux.sh` → `fetch-plugins.sh` | ① download nvim/neovide/global into `apps/linux/`; ② fetch plugins per lock file. Existing components are skipped |
+| Linux arm64 | same as above | nvim downloads `nvim-linux-arm64.tar.gz` automatically; neovide has no official arm64 build, it is skipped with a hint |
 | Windows | no fetch needed | All Windows binaries are already committed |
+
+Parsers (optional, run once on a networked machine):
+
+```bash
+./tools/fetch-parsers.sh linux          # native x86_64 build
+./tools/fetch-parsers.sh linux-arm64 aarch64-linux-gnu-gcc   # cross-compile arm64
+```
+
+> Cross-compiling requires `sudo apt install gcc-aarch64-linux-gnu`.
 
 ### Scenario B: Deploying on target (offline)
 
@@ -89,7 +101,7 @@ Open a NEW terminal afterwards and run `nvim` or `neovide`.
 
 > Notes:
 > - If nvim already exists system-wide, deploy skips the editor binary and only deploys config/data.
-> - treesitter parsers are platform-specific; scripts pick `data/parsers/{linux,windows}/` automatically.
+> - treesitter parsers are platform-specific; scripts pick `data/parsers/{linux,linux-arm64,windows}/` automatically (x86_64 vs arm64 auto-detected).
 > - `mason/bin` is prepended to PATH by mason itself — clangd/pyright need zero manual setup.
 
 ## Supported Languages

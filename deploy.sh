@@ -55,12 +55,18 @@ mkdir -p "$XDG_DATA/nvim"
 cp -a "$PACK_DIR/data/nvim-data/." "$XDG_DATA/nvim/"
 
 echo "[6/6] treesitter parsers (linux) -> $XDG_DATA/nvim/site/parser"
-if [ -d "$PACK_DIR/data/parsers/linux" ]; then
+MACHINE="$(uname -m)"
+case "$MACHINE" in
+  x86_64|amd64) PARSER_ARCH="linux" ;;
+  aarch64|arm64) PARSER_ARCH="linux-arm64" ;;
+  *) PARSER_ARCH="" ;;
+esac
+if [ -n "$PARSER_ARCH" ] && [ -d "$PACK_DIR/data/parsers/$PARSER_ARCH" ]; then
   mkdir -p "$XDG_DATA/nvim/site/parser"
-  cp -a "$PACK_DIR/data/parsers/linux/." "$XDG_DATA/nvim/site/parser/"
-  echo "  installed $(ls "$PACK_DIR/data/parsers/linux" | wc -l) parsers"
+  cp -a "$PACK_DIR/data/parsers/$PARSER_ARCH/." "$XDG_DATA/nvim/site/parser/"
+  echo "  installed $(ls "$PACK_DIR/data/parsers/$PARSER_ARCH" | wc -l) parsers ($PARSER_ARCH)"
 else
-  echo "  WARN: no Linux treesitter parsers found, skipping"
+  echo "  WARN: no $PARSER_ARCH treesitter parsers found, skipping"
 fi
 
 # Strip treesitter install block (offline-safe)
