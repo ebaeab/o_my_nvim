@@ -5,7 +5,9 @@ local M = {}
 M.smart_definition = function()
   local found = false
   if vim.lsp.get_clients({ bufnr = 0 })[1] then
-    local ok, res = pcall(vim.lsp.buf_request_sync, 0, 'textDocument/definition', nil, 2000)
+    local ok, res = pcall(vim.lsp.buf_request_sync, 0, 'textDocument/definition', function(client)
+      return vim.lsp.util.make_position_params(0, client.offset_encoding)
+    end, 2000)
     if ok and res then
       for _, v in pairs(res) do
         if v.result and not vim.tbl_isempty(v.result) then
@@ -24,9 +26,11 @@ end
 M.smart_references = function()
   local found = false
   if vim.lsp.get_clients({ bufnr = 0 })[1] then
-    local ok, res = pcall(vim.lsp.buf_request_sync, 0, 'textDocument/references', {
-      context = { includeDeclaration = false },
-    }, 2000)
+    local ok, res = pcall(vim.lsp.buf_request_sync, 0, 'textDocument/references', function(client)
+      local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+      params.context = { includeDeclaration = false }
+      return params
+    end, 2000)
     if ok and res then
       for _, v in pairs(res) do
         if v.result and not vim.tbl_isempty(v.result) then
