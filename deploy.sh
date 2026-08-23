@@ -19,14 +19,13 @@ mkdir -p "$XDG_BIN"
 echo "[1/6] nvim -> $XDG_BIN/nvim"
 if command -v nvim >/dev/null 2>&1; then
   echo "  nvim already installed at $(command -v nvim), skipping"
-else
+elif [ -f "$PACK_DIR/apps/linux/nvim/bin/nvim" ]; then
   mkdir -p "$XDG_BIN"
-  if [ -f "$PACK_DIR/apps/linux/nvim/bin/nvim" ]; then
-    cp "$PACK_DIR/apps/linux/nvim/bin/nvim" "$XDG_BIN/nvim"
-    chmod +x "$XDG_BIN/nvim"
-  elif [ -f "$PACK_DIR/apps/nvim/bin/nvim.exe" ]; then
-    echo "  WARN: no Linux nvim binary found, skipping (run tools/fetch-linux.sh first)"
-  fi
+  cp "$PACK_DIR/apps/linux/nvim/bin/nvim" "$XDG_BIN/nvim"
+  chmod +x "$XDG_BIN/nvim"
+else
+  echo "  WARN: no Linux nvim binary found in apps/linux/nvim, skipping"
+  echo "        run ./tools/fetch-linux.sh first (on a networked machine) and re-run this deploy"
 fi
 
 echo "[2/6] neovide -> $XDG_BIN/neovide"
@@ -83,13 +82,13 @@ fi
 
 # Add bin dirs to PATH
 echo "[+] Ensure bin dirs in PATH"
-Profile="$HOME/.profile"
+Bashrc="$HOME/.bashrc"
 PathLine="export PATH=\"$XDG_BIN:\$PATH\""
-if [ ! -f "$Profile" ] || ! grep -qF "$XDG_BIN" "$Profile" 2>/dev/null; then
-  echo "" >> "$Profile"
-  echo "# offline-pack nvim bin" >> "$Profile"
-  echo "$PathLine" >> "$Profile"
-  echo "    PATH updated in $Profile (restart terminal to take effect)"
+if [ ! -f "$Bashrc" ] || ! grep -qF "$XDG_BIN" "$Bashrc" 2>/dev/null; then
+  echo "" >> "$Bashrc"
+  echo "# offline-pack nvim bin" >> "$Bashrc"
+  echo "$PathLine" >> "$Bashrc"
+  echo "    PATH updated in $Bashrc (restart terminal to take effect)"
 else
   echo "    PATH already configured"
 fi
