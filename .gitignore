@@ -5,3 +5,6 @@ data/nvim-data/lsp.log
 data/nvim-data/.netrwhist
 data/nvim-data/telescope_history
 data/nvim-data/blink/
+
+# graphify knowledge graph output
+graphify-out/

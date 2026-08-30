@@ -689,5 +689,12 @@ gtags 是静态快照，改完代码先跑 `:GlobalUpdateTags`。
 
 无 `compile_commands.json` 时 clangd 只能索引已打开文件。
 这是 LSP 的固有限制，此时由 gtags 兜底完成跨文件跳转。
-如需 LSP 全量索引：CMake 项目开 `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`，
-或在项目根放 `compile_flags.txt` / `.clangd` 配置。
+
+本配置已内置自动探测：clangd 启动前会在项目根、`build/`、`cmake-build-*`、
+`bin/`、`out/` 等常见构建目录中查找 `compile_commands.json` 并自动注入
+`compilationDatabasePath`——CMake 项目只需开启
+`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` 生成到构建目录即可，**无需**手动创建
+`.clangd` 或符号链接。
+
+其它情况如需 LSP 全量索引：在项目根放 `compile_flags.txt`（clangd 原生支持，
+比 `.clangd` 更简单），或用 `.clangd` 的 `CompilationDatabase:` 指定。
