@@ -80,17 +80,39 @@ if ($fontFiles) {
   # %LOCALAPPDATA%\Microsoft\Windows\Fonts is never resolved by apps.
   # (JetBrainsMono Nerd Font carries the full Nerd icon set; without it the
   # fallback for lualine/nvim-tree/telescope icons silently dies.)
+  #
+  # IMPORTANT: the registry value name must equal each font's real name-table
+  # family+subfamily (GDI full name, "Regular" omitted) — Windows enumerates
+  # per-user fonts by matching the value name. Naively concatenating the
+  # filename produced wrong names ("BoldItalic" instead of "Bold Italic",
+  # "ExtraLight" instead of the real family "XLight", "JetBrainsMono Nerd
+  # Font" instead of GDI family "JetBrainsMono NF"), so apps couldn't resolve
+  # the fonts. The set is fixed by tools/fetch-fonts.sh, so map explicitly.
   $reg = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
   New-Item -Path $reg -Force | Out-Null
+  $fontRegName = @{
+    'SarasaTermSC-Regular.ttf'            = 'Sarasa Term SC (TrueType)'
+    'SarasaTermSC-Bold.ttf'               = 'Sarasa Term SC Bold (TrueType)'
+    'SarasaTermSC-BoldItalic.ttf'         = 'Sarasa Term SC Bold Italic (TrueType)'
+    'SarasaTermSC-Italic.ttf'             = 'Sarasa Term SC Italic (TrueType)'
+    'SarasaTermSC-Light.ttf'              = 'Sarasa Term SC Light (TrueType)'
+    'SarasaTermSC-LightItalic.ttf'        = 'Sarasa Term SC Light Italic (TrueType)'
+    'SarasaTermSC-ExtraLight.ttf'         = 'Sarasa Term SC XLight (TrueType)'
+    'SarasaTermSC-ExtraLightItalic.ttf'   = 'Sarasa Term SC XLight Italic (TrueType)'
+    'SarasaTermSC-SemiBold.ttf'           = 'Sarasa Term SC SemiBold (TrueType)'
+    'SarasaTermSC-SemiBoldItalic.ttf'     = 'Sarasa Term SC SemiBold Italic (TrueType)'
+    'JetBrainsMonoNerdFont-Regular.ttf'   = 'JetBrainsMono NF (TrueType)'
+    'JetBrainsMonoNerdFont-Bold.ttf'      = 'JetBrainsMono NF Bold (TrueType)'
+    'JetBrainsMonoNerdFont-BoldItalic.ttf' = 'JetBrainsMono NF Bold Italic (TrueType)'
+    'JetBrainsMonoNerdFont-Italic.ttf'    = 'JetBrainsMono NF Italic (TrueType)'
+  }
   foreach ($f in $fontFiles) {
-    if ($f.BaseName -like 'SarasaTermSC-*') {
-      $family = 'Sarasa Term SC'
-      $style = $f.BaseName -replace '^SarasaTermSC-', ''
-    } else {
-      $family = 'JetBrainsMono Nerd Font'
-      $style = $f.BaseName -replace '^JetBrainsMonoNerdFont-', ''
+    $regName = $fontRegName[$f.Name]
+    if (-not $regName) {
+      Write-Host "    WARN: no registry name mapped for $($f.Name), skipping registration"
+      continue
     }
-    New-ItemProperty -Path $reg -Name "$family $style (TrueType)" -Value $f.Name -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $reg -Name $regName -Value $f.Name -PropertyType String -Force | Out-Null
   }
   Write-Host "    fonts installed + registered ($($fontFiles.Count) TTFs)"
 } else {
